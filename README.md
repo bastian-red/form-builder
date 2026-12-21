@@ -100,7 +100,7 @@ both schemes with zero violations.
 
 ## Running it
 
-Requirements: Node 20, pnpm 9, Docker.
+Requirements: Node 24, pnpm 9, Docker.
 
 ```bash
 git clone https://github.com/bastian-red/form-builder.git
