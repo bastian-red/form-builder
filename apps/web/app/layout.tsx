@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Geist_Mono, Hanken_Grotesk, Lora } from 'next/font/google';
+import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 
 import './globals.css';
@@ -24,31 +24,46 @@ import './respond.css';
  * - **Geist Mono** carries field ids, logic, counts in tables: where columns of
  *   digits must not shuffle and an id must read as an id.
  *
- * ONE import statement, single-quoted, on purpose. `lib/identity.test.ts` and
- * `web/scripts/identity-distinct.mjs` parse it with the same regex; split it or
- * switch to double quotes and the cross-repo check reads zero faces from this repo
- * and reports success while checking nothing.
+ * The faces are self-hosted latin-subset woff2 files, committed in
+ * `app/fonts/<Face>/` beside their SIL Open Font License. `next/font/google`
+ * downloads them during `next build` instead, and CI failed on that fetch
+ * intermittently: a build that depends on a third party is not reproducible.
+ * `lib/identity.test.ts` and `web/scripts/identity-distinct.mjs` read the face
+ * names from the single-quoted `./fonts/<Face>/` paths below, so keep that shape.
  */
-const question = Lora({
-  subsets: ['latin'],
+const question = localFont({
+  src: [
+    { path: './fonts/Lora/lora-latin-wght-normal.woff2', weight: '400 700', style: 'normal' },
+    { path: './fonts/Lora/lora-latin-wght-italic.woff2', weight: '400 700', style: 'italic' },
+  ],
   display: 'swap',
   variable: '--font-question',
-  weight: ['400', '500', '600'],
-  style: ['normal', 'italic'],
+  // A serif, so its metric-matched fallback is one too.
+  adjustFontFallback: 'Times New Roman',
 });
 
-const ui = Hanken_Grotesk({
-  subsets: ['latin'],
+const ui = localFont({
+  src: [
+    {
+      path: './fonts/Hanken_Grotesk/hanken-grotesk-latin-wght-normal.woff2',
+      weight: '100 900',
+      style: 'normal',
+    },
+  ],
   display: 'swap',
   variable: '--font-ui',
-  weight: ['400', '500', '600', '700'],
 });
 
-const mono = Geist_Mono({
-  subsets: ['latin'],
+const mono = localFont({
+  src: [
+    {
+      path: './fonts/Geist_Mono/geist-mono-latin-wght-normal.woff2',
+      weight: '100 900',
+      style: 'normal',
+    },
+  ],
   display: 'swap',
   variable: '--font-mono',
-  weight: ['400', '500'],
 });
 
 export const metadata: Metadata = {
