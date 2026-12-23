@@ -30,8 +30,16 @@ async function keyboardMove(page: Page, from: number, key: 'ArrowUp' | 'ArrowDow
     .focus();
   await page.keyboard.press('Space');
   // The live region keeps only the latest message, so "Picked up" is replaced
-  // at once by "is over position N"; the drag state is the stable signal.
+  // at once by "is over position N". An arrow is lost if it lands before dnd-kit
+  // is ready for it, and the dragging mark appears too early to say so. Two
+  // things have to happen first: the blocks are measured, which that second
+  // message announces, and the key listener is added, which dnd-kit does in a
+  // zero-delay timer set at the lift. A timer set here runs after that one.
   await expect(page.locator('.block[data-dragging]')).toHaveCount(1);
+  await expect(
+    page.getByText(new RegExp(`is over position ${String(from)} of`, 'u')),
+  ).toBeAttached();
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
   const step = key === 'ArrowUp' ? -1 : 1;
   for (let at = from + step; at !== to + step; at += step) {
     await page.keyboard.press(key);
