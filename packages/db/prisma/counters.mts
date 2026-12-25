@@ -7,14 +7,17 @@
 import { recount, type RawExecute, type RawQuery, type StatsRows } from '@forms/analytics';
 import type { FormDefinition } from '@forms/shared';
 
-import type pkg from '../generated/client/index.js';
+import type { PrismaClient } from '../src/client.js';
 
-type Client = InstanceType<typeof pkg.PrismaClient>;
-
-export function recountVersion(prisma: Client, versionId: string, definition: FormDefinition): Promise<StatsRows> {
+export function recountVersion(
+  prisma: PrismaClient,
+  versionId: string,
+  definition: FormDefinition,
+): Promise<StatsRows> {
   return prisma.$transaction(
     async (tx) => {
-      const raw = ((sql: string, ...params: unknown[]) => tx.$queryRawUnsafe(sql, ...params)) as RawQuery;
+      const raw = ((sql: string, ...params: unknown[]) =>
+        tx.$queryRawUnsafe(sql, ...params)) as RawQuery;
       const execute: RawExecute = (sql, ...params) => tx.$executeRawUnsafe(sql, ...params);
       return recount(raw, execute, versionId, definition);
     },

@@ -3,6 +3,7 @@
 import { useActionState } from 'react';
 
 import { createFormAction, type CreateFormState } from '../app/(build)/actions';
+import { keepFields } from '../lib/submit-form';
 
 /** Name a form and go straight into the builder. A plain POST before hydration. */
 export function CreateForm() {
@@ -10,7 +11,7 @@ export function CreateForm() {
     error: null,
   });
   return (
-    <form className="create-form" action={action}>
+    <form className="create-form" action={action} onSubmit={keepFields(action)}>
       <label className="field">
         <span className="field-label">New form</span>
         <input

@@ -17,15 +17,13 @@ import { defineConfig } from 'vitest/config';
  * about why it failed.
  *
  * ---------------------------------------------------------------------------
- * Why SWC and not vitest's default esbuild
+ * Why SWC and not vitest's default oxc
  *
- * **esbuild does not emit `design:paramtypes`.** Nest resolves a constructor
- * dependency from the metadata TypeScript writes under `emitDecoratorMetadata`,
- * and esbuild has no support for it at all -- so under the default transform
- * every injected class arrives as `undefined` and the first guard that touches
- * one throws `Cannot read properties of undefined`. Measured, not assumed: that
- * is the exact error this lane produced before this plugin was added, from
- * `SessionGuard.canActivate` reading `this.reflector`.
+ * Nest resolves a constructor dependency from the metadata TypeScript writes under
+ * `emitDecoratorMetadata`. Vitest takes compiler options from the tsconfig that
+ * includes a file, so the default transform does not write it here, every injected
+ * class arrives as `undefined`, and the first guard that touches one throws
+ * `Cannot read properties of undefined`.
  *
  * That is not a thing to work around in the application by writing `@Inject()`
  * on every parameter. `nest build` compiles with `tsc`, which emits the metadata
@@ -49,5 +47,7 @@ export default defineConfig({
     // ordering rather than about behaviour.
     fileParallelism: false,
   },
+  // The plugin only switches esbuild off, and vitest now compiles with oxc.
+  oxc: false,
   plugins: [swc.vite({ module: { type: 'es6' } })],
 });

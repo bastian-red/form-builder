@@ -34,8 +34,8 @@ fi
 export RATE_LIMIT_GLOBAL="${INTEGRATION_RATE_LIMIT_GLOBAL:-100000}"
 
 # Workspace packages are imported through their dist/, and a CI checkout has
-# none. Turbo makes this a cache hit when nothing changed.
-pnpm exec turbo run build --filter=@forms/api^... --output-logs=errors-only >/dev/null
+# none. The API itself is built too: boot.test.ts starts it. Turbo makes this a cache hit when nothing changed.
+pnpm exec turbo run build --filter=@forms/api... --output-logs=errors-only >/dev/null
 
 echo "integration: preflight"
 pnpm --filter @forms/db exec prisma migrate deploy >/dev/null
@@ -55,7 +55,7 @@ redis-cli -u "$REDIS_URL" --scan --pattern 'throttle:*' 2>/dev/null | xargs -r r
 
 echo "integration: running the API suite"
 if [[ $# -gt 0 ]]; then
-  pnpm --filter @forms/api exec vitest run --config vitest.integration.config.ts "$@"
+  pnpm --filter @forms/api exec vitest run --config vitest.integration.config.mts "$@"
 else
-  pnpm --filter @forms/api exec vitest run --config vitest.integration.config.ts
+  pnpm --filter @forms/api exec vitest run --config vitest.integration.config.mts
 fi

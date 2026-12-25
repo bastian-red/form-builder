@@ -23,11 +23,9 @@
 import { hashPassword } from '@forms/shared/server';
 import { formDefinitionSchema, idSchema, slugSchema } from '@forms/shared';
 
-import pkg from '../generated/client/index.js';
+import { createPrismaClient } from '../src/client.js';
 import { recountVersion } from './counters.mjs';
 import { DEMO_V1, DEMO_V2, OFFSITE_DRAFT, respondents, type DemoResponse } from './demo-data.mjs';
-
-const { PrismaClient } = pkg;
 
 const DEMO_EMAIL = 'ada@forms.test';
 const DEMO_PASSWORD = 'demo-password-2026';
@@ -59,14 +57,17 @@ const DRAFT_FORM_ID = seedId('form', 'offsite');
 const V1_ID = seedId('version', 'feedbackone');
 const V2_ID = seedId('version', 'feedbacktwo');
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 function assertSeedData(): void {
   for (const id of [USER_ID, DEMO_FORM_ID, DRAFT_FORM_ID, V1_ID, V2_ID]) idSchema.parse(id);
   slugSchema.parse(DEMO_FORM_SLUG);
-  for (const definition of [DEMO_V1, DEMO_V2, OFFSITE_DRAFT]) formDefinitionSchema.parse(definition);
-  if (DEMO_V1.title !== DEMO_FORM_TITLE) throw new Error('DEMO_FORM_TITLE drifted from the definition');
-  if (DEMO_V1.fields[1]?.title !== DEMO_FIRST_QUESTION) throw new Error('DEMO_FIRST_QUESTION drifted');
+  for (const definition of [DEMO_V1, DEMO_V2, OFFSITE_DRAFT])
+    formDefinitionSchema.parse(definition);
+  if (DEMO_V1.title !== DEMO_FORM_TITLE)
+    throw new Error('DEMO_FORM_TITLE drifted from the definition');
+  if (DEMO_V1.fields[1]?.title !== DEMO_FIRST_QUESTION)
+    throw new Error('DEMO_FIRST_QUESTION drifted');
   if (OFFSITE_DRAFT.title !== DRAFT_FORM_TITLE) throw new Error('DRAFT_FORM_TITLE drifted');
 }
 
@@ -75,7 +76,10 @@ async function teardown(): Promise<void> {
   await prisma.user.deleteMany({ where: { id: USER_ID } });
 }
 
-async function insertResponses(formVersionId: string, rows: readonly DemoResponse[]): Promise<void> {
+async function insertResponses(
+  formVersionId: string,
+  rows: readonly DemoResponse[],
+): Promise<void> {
   // Batches of 200: one statement per batch rather than per row, and small
   // enough to stay far below Postgres's 65,535 bind-parameter ceiling.
   for (let start = 0; start < rows.length; start += 200) {
@@ -99,7 +103,12 @@ async function main(): Promise<void> {
   await teardown();
 
   await prisma.user.create({
-    data: { id: USER_ID, email: DEMO_EMAIL, name: 'Ada Okafor', passwordHash: hashPassword(DEMO_PASSWORD) },
+    data: {
+      id: USER_ID,
+      email: DEMO_EMAIL,
+      name: 'Ada Okafor',
+      passwordHash: hashPassword(DEMO_PASSWORD),
+    },
   });
 
   await prisma.form.create({
@@ -114,7 +123,12 @@ async function main(): Promise<void> {
       versions: {
         create: [
           { id: V1_ID, version: 1, definition: DEMO_V1, publishedAt: REFERENCE },
-          { id: V2_ID, version: 2, definition: DEMO_V2, publishedAt: new Date(REFERENCE.getTime() + 14 * 86_400_000) },
+          {
+            id: V2_ID,
+            version: 2,
+            definition: DEMO_V2,
+            publishedAt: new Date(REFERENCE.getTime() + 14 * 86_400_000),
+          },
         ],
       },
     },
@@ -132,9 +146,21 @@ async function main(): Promise<void> {
     },
   });
 
-  const v1 = respondents(DEMO_V1, { seed: 1, count: V1_RESPONSES, abandonRate: 0.2, from: REFERENCE, spacingMinutes: 140 });
+  const v1 = respondents(DEMO_V1, {
+    seed: 1,
+    count: V1_RESPONSES,
+    abandonRate: 0.2,
+    from: REFERENCE,
+    spacingMinutes: 140,
+  });
   const v2From = new Date(REFERENCE.getTime() + 14 * 86_400_000);
-  const v2 = respondents(DEMO_V2, { seed: 2, count: V2_RESPONSES, abandonRate: 0.18, from: v2From, spacingMinutes: 75 });
+  const v2 = respondents(DEMO_V2, {
+    seed: 2,
+    count: V2_RESPONSES,
+    abandonRate: 0.18,
+    from: v2From,
+    spacingMinutes: 75,
+  });
   await insertResponses(V1_ID, v1);
   await insertResponses(V2_ID, v2);
 
@@ -153,7 +179,9 @@ async function main(): Promise<void> {
     `Seeded 1 user, 2 forms ("${DEMO_FORM_TITLE}" v1+v2, "${DRAFT_FORM_TITLE}" draft), ` +
       `${String(v1.length + v2.length)} responses (${String(completed)} completed).`,
   );
-  console.log(`Sign in as ${DEMO_EMAIL} / ${DEMO_PASSWORD}; the public form is /f/${DEMO_FORM_SLUG}`);
+  console.log(
+    `Sign in as ${DEMO_EMAIL} / ${DEMO_PASSWORD}; the public form is /f/${DEMO_FORM_SLUG}`,
+  );
 }
 
 main()

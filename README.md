@@ -127,6 +127,9 @@ The whole stack in containers, migrated and seeded:
 docker compose -f infra/docker-compose.yml --profile app up -d --build
 ```
 
+An install does not generate the Prisma client. `pnpm db:seed`, `pnpm dev` and `pnpm test` build it
+first; run `pnpm db:generate` to do it by hand, for an editor that reports missing types.
+
 `pnpm dev` goes through `scripts/dev.sh`, which loads `.env`, checks `AUTH_SECRET`, checks that
 Postgres and Redis answer, and then starts turbo. Turbo runs in strict environment mode and reads
 no `.env` on its own, so running `turbo run dev` directly would start an API with no secret.

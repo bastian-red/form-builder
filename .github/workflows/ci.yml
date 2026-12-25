@@ -49,7 +49,7 @@ jobs:
       - run: pnpm run scan:secrets
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm exec prettier --check "**/*.{ts,tsx,js,cjs,mjs,json}"
+      - run: pnpm exec prettier --check "**/*.{ts,tsx,mts,js,cjs,mjs,json}"
 
   unit:
     name: Unit tests (UTC and Pacific/Kiritimati)

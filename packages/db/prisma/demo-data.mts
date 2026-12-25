@@ -102,7 +102,13 @@ const v1Fields: Field[] = [
       { id: O.embeds, label: 'Embedding' },
     ],
   },
-  { id: F.ease, type: 'rating', title: 'How easy was your first form to build?', required: true, scale: 5 },
+  {
+    id: F.ease,
+    type: 'rating',
+    title: 'How easy was your first form to build?',
+    required: true,
+    scale: 5,
+  },
   {
     id: F.recommend,
     type: 'nps',
@@ -119,7 +125,13 @@ const v1Fields: Field[] = [
     // Promoters and passives say what works, then skip the improvement question.
     jumps: [{ when: { op: 'all', of: [] }, to: F.followUp }],
   },
-  { id: F.improve, type: 'long_text', title: 'What should we improve first?', required: false, maxLength: 2000 },
+  {
+    id: F.improve,
+    type: 'long_text',
+    title: 'What should we improve first?',
+    required: false,
+    maxLength: 2000,
+  },
   {
     id: F.followUp,
     type: 'yes_no',
@@ -227,7 +239,11 @@ const IMPROVE = [
 ];
 
 /** One respondent's answer to a field, by persona. */
-function answerFor(field: Field, random: () => number, persona: { promoter: number }): AnswerValue | undefined {
+function answerFor(
+  field: Field,
+  random: () => number,
+  persona: { promoter: number },
+): AnswerValue | undefined {
   switch (field.id) {
     case F.role:
       return pick(random, [O.engineer, O.designer, O.manager, O.researcher], [5, 3, 2, 1]);
@@ -241,7 +257,9 @@ function answerFor(field: Field, random: () => number, persona: { promoter: numb
       return `2026-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     }
     case F.features: {
-      const chosen = [O.logic, O.analytics, O.exportCsv, O.embeds].filter((_, i) => random() < [0.7, 0.55, 0.4, 0.15][i]!);
+      const chosen = [O.logic, O.analytics, O.exportCsv, O.embeds].filter(
+        (_, i) => random() < [0.7, 0.55, 0.4, 0.15][i]!,
+      );
       return chosen.length === 0 ? undefined : chosen;
     }
     case F.ease:

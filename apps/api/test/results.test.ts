@@ -112,7 +112,7 @@ describe('the response table', () => {
   it('pages by keyset without repeating or skipping a row', async () => {
     const seen = new Set<string>();
     let cursor: string | null = null;
-    let total = 0;
+    let total: number;
     do {
       const reply: { body: { rows: Array<{ id: string }>; next: string | null; total: number } } =
         await call(

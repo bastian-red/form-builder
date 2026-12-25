@@ -4,21 +4,12 @@
  * Catch blocks match on these, never on the message text. Postgres owns the
  * wording and changes it between minor versions; the constraint name is ours and
  * is set explicitly in the migration.
- *
- * Two vocabularies, because two clients report the same violation differently:
- * Prisma's typed client raises `PrismaClientKnownRequestError` with a `code` like
- * `P2002`, while `$queryRaw` surfaces the SQLSTATE (`23505`) instead. A predicate
- * that only reads one of them is right half the time -- and a sibling project
- * shipped exactly that bug, where every conflict became a 500 while its unit
- * tests passed against a fixture no client ever produces.
  */
 
-// --- Prisma's typed client -------------------------------------------------
-export const PRISMA_UNIQUE_VIOLATION = 'P2002';
-export const PRISMA_FOREIGN_KEY_VIOLATION = 'P2003';
+/** A write that expected a row and found none. The one code Prisma raises by itself. */
 export const PRISMA_NOT_FOUND = 'P2025';
 
-// --- SQLSTATE, as seen through $queryRaw -----------------------------------
+// --- SQLSTATE, where errors.ts reads it --------------------------------------
 export const PG_UNIQUE_VIOLATION = '23505';
 export const PG_FOREIGN_KEY_VIOLATION = '23503';
 export const PG_CHECK_VIOLATION = '23514';
@@ -83,19 +74,3 @@ export const UNIQUE_INDEXES = Object.freeze({
 export const INDEXES = Object.freeze({ RESPONSES_ANSWERS_GIN });
 
 export const TRIGGERS = Object.freeze({ VERSIONS_IMMUTABLE, RESPONSES_IMMUTABLE_AFTER_SUBMIT });
-
-/**
- * The COLUMNS each unique index covers, as Postgres names them.
- *
- * The typed client reports a unique violation's COLUMNS in `meta.target` and
- * never the index name; `$queryRaw` reports the name in the message and nothing
- * in `meta`. `violatedUniqueIndex` in `errors.ts` reads both. Columns are
- * database names (snake_case, after `@map`), because that is what Prisma
- * reports. Do not "correct" them to the Prisma field names.
- */
-export const UNIQUE_INDEX_COLUMNS: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  [USER_EMAIL_UNIQUE]: Object.freeze(['email']),
-  [FORM_SLUG_UNIQUE]: Object.freeze(['slug']),
-  [VERSION_NUMBER_UNIQUE]: Object.freeze(['form_id', 'version']),
-  [VERSION_ID_FORM_UNIQUE]: Object.freeze(['id', 'form_id']),
-});

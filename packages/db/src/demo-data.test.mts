@@ -26,11 +26,19 @@ describe.each([
   ['v1', DEMO_V1, 1],
   ['v2', DEMO_V2, 2],
 ])('respondents on %s', (_name, definition, seed) => {
-  const rows = respondents(definition, { seed, count: 300, abandonRate: 0.2, from: FROM, spacingMinutes: 60 });
+  const rows = respondents(definition, {
+    seed,
+    count: 300,
+    abandonRate: 0.2,
+    from: FROM,
+    spacingMinutes: 60,
+  });
 
   it('are accepted by the server-side validator, finished or not', () => {
     for (const row of rows) {
-      const verdict = validateSubmission(definition, row.answers, { complete: row.submittedAt !== null });
+      const verdict = validateSubmission(definition, row.answers, {
+        complete: row.submittedAt !== null,
+      });
       expect(verdict.problems, row.id).toEqual([]);
     }
   });
@@ -52,7 +60,13 @@ describe.each([
   });
 
   it('are deterministic', () => {
-    const again = respondents(definition, { seed, count: 300, abandonRate: 0.2, from: FROM, spacingMinutes: 60 });
+    const again = respondents(definition, {
+      seed,
+      count: 300,
+      abandonRate: 0.2,
+      from: FROM,
+      spacingMinutes: 60,
+    });
     expect(again).toEqual(rows);
   });
 });
@@ -61,7 +75,9 @@ describe('uuid', () => {
   it('has the v4 shape responseIdSchema accepts', () => {
     const random = prng(7);
     for (let i = 0; i < 100; i += 1) {
-      expect(uuid(random)).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u);
+      expect(uuid(random)).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
+      );
     }
   });
 });

@@ -10,30 +10,42 @@
  */
 import { formDefinitionSchema } from '@forms/shared';
 
-import pkg from '../generated/client/index.js';
+import { createPrismaClient } from '../src/client.js';
 import { recountVersion } from './counters.mjs';
 
-const { PrismaClient } = pkg;
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 async function main(): Promise<void> {
   const only = process.argv.slice(2);
   const versions = await prisma.formVersion.findMany({
     where: only.length > 0 ? { id: { in: only } } : {},
-    select: { id: true, version: true, definition: true, form: { select: { title: true } }, stats: true },
+    select: {
+      id: true,
+      version: true,
+      definition: true,
+      form: { select: { title: true } },
+      stats: true,
+    },
   });
   let drifted = 0;
   for (const version of versions) {
     const before = version.stats;
-    const after = await recountVersion(prisma, version.id, formDefinitionSchema.parse(version.definition));
-    const changed = (before?.started ?? 0) !== after.started || (before?.completed ?? 0) !== after.completed;
+    const after = await recountVersion(
+      prisma,
+      version.id,
+      formDefinitionSchema.parse(version.definition),
+    );
+    const changed =
+      (before?.started ?? 0) !== after.started || (before?.completed ?? 0) !== after.completed;
     if (changed) drifted += 1;
     console.log(
       `${changed ? 'repaired' : 'ok      '} ${version.id} "${version.form.title}" v${String(version.version)}: ` +
         `started ${String(before?.started ?? 0)} -> ${String(after.started)}, completed ${String(before?.completed ?? 0)} -> ${String(after.completed)}`,
     );
   }
-  console.log(`recount: ${String(versions.length)} version(s), ${String(drifted)} with different totals.`);
+  console.log(
+    `recount: ${String(versions.length)} version(s), ${String(drifted)} with different totals.`,
+  );
 }
 
 main()

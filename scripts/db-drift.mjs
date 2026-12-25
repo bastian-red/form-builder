@@ -71,14 +71,19 @@ try {
       'prisma',
       'migrate',
       'diff',
-      '--from-url',
-      databaseUrl,
+      // The url prisma.config.ts reads, set in `env` below.
+      '--from-config-datasource',
       // Relative to `cwd` below, which is packages/db.
-      '--to-schema-datamodel',
+      '--to-schema',
       'prisma/schema.prisma',
       '--script',
     ],
-    { cwd: dbPackage, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    {
+      cwd: dbPackage,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, DIRECT_DATABASE_URL: databaseUrl },
+    },
   );
 } catch (error) {
   // Stderr is reported rather than discarded: a prisma that cannot reach the
@@ -97,9 +102,6 @@ if (meaningful !== '' && !/this is an empty migration/iu.test(meaningful)) {
 
 // --- 2. The objects Prisma's datamodel cannot see --------------------------
 
-const { PrismaClient } = await import(join(dbPackage, 'generated', 'client', 'index.js')).then(
-  (module) => module.default ?? module,
-);
 const {
   CHECK_CONSTRAINTS,
   FOREIGN_KEYS,
@@ -107,12 +109,13 @@ const {
   RESPONSES_ANSWERS_GIN,
   TRIGGERS,
   UNIQUE_INDEXES,
+  createPrismaClient,
 } = await import(join(dbPackage, 'dist', 'index.js')).then((module) => module.default ?? module);
 
-const prisma = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
+const prisma = createPrismaClient({ url: databaseUrl });
 try {
   const constraints = await prisma.$queryRaw`
-    SELECT conname, contype FROM pg_constraint WHERE contype IN ('c', 'f')
+    SELECT conname, contype::text FROM pg_constraint WHERE contype IN ('c', 'f')
   `;
   const checks = new Set(
     constraints.filter((row) => row.contype === 'c').map((row) => row.conname),
@@ -162,15 +165,18 @@ try {
 
   // The index existing is not the same as the results filter being able to USE
   // it. With every other access path disabled, the planner must reach the GIN
-  // index for the exact predicate `services/analytics` writes. The settings are
-  // session-local and this connection is discarded immediately after.
-  await prisma.$executeRawUnsafe('SET enable_seqscan = off');
-  await prisma.$executeRawUnsafe('SET enable_indexscan = off');
-  await prisma.$executeRawUnsafe('SET enable_indexonlyscan = off');
-  const plan = await prisma.$queryRawUnsafe(
-    `EXPLAIN (FORMAT TEXT) SELECT id FROM responses r WHERE r.answers @> $1::jsonb`,
-    '{"f_aaaaaaaa":"o_aaaaaaaa"}',
-  );
+  // index for the exact predicate `services/analytics` writes. One transaction,
+  // because the client has a pool: the settings and the EXPLAIN must share a
+  // connection, and SET LOCAL ends with it.
+  const plan = await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');
+    await tx.$executeRawUnsafe('SET LOCAL enable_indexscan = off');
+    await tx.$executeRawUnsafe('SET LOCAL enable_indexonlyscan = off');
+    return tx.$queryRawUnsafe(
+      `EXPLAIN (FORMAT TEXT) SELECT id FROM responses r WHERE r.answers @> $1::jsonb`,
+      '{"f_aaaaaaaa":"o_aaaaaaaa"}',
+    );
+  });
   const planText = plan.map((row) => row['QUERY PLAN']).join('\n');
   if (!planText.includes(RESPONSES_ANSWERS_GIN)) {
     fail('the results filter predicate does not plan onto the GIN index.', planText);

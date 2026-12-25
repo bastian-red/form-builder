@@ -45,7 +45,9 @@
     // about a missing module.
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      // src/generated is the Prisma client. A cache hit that restored only dist/
+      // would leave a clean clone without the source the seed and typecheck read.
+      "outputs": ["dist/**", "src/generated/**", ".next/**", "!.next/cache/**"]
     },
     "dev": {
       "dependsOn": ["^build"],
@@ -63,8 +65,16 @@
       "dependsOn": ["^build"],
       "cache": false
     },
+    // These read the generated Prisma client, which `build` writes. An install does
+    // not generate it.
+    "@forms/db#typecheck": {
+      "dependsOn": ["build"]
+    },
+    "@forms/db#test": {
+      "dependsOn": ["build"]
+    },
     "seed": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["build"],
       "cache": false
     },
     "migrate:deploy": {

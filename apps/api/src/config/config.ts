@@ -20,8 +20,10 @@
  */
 import { z } from 'zod';
 
-const port = z
-  .string()
+/** What an operator reads for a variable that is not set. Zod's own sentence talks about types. */
+const text = () => z.string({ error: 'Required' });
+
+const port = text()
   .trim()
   .regex(/^\d+$/u, 'must be a whole number')
   .transform(Number)
@@ -32,8 +34,7 @@ const port = z
  *
  * The protocol check is the load-bearing half; see the note on `appBaseUrl`.
  */
-const httpUrl = z
-  .string()
+const httpUrl = text()
   .trim()
   .url()
   .refine(
@@ -41,8 +42,7 @@ const httpUrl = z
     'must be an http:// or https:// URL',
   );
 
-const positiveInt = z
-  .string()
+const positiveInt = text()
   .trim()
   .regex(/^\d+$/u, 'must be a whole number')
   .transform(Number)
@@ -93,13 +93,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     nodeEnv: z.string().default('development'),
     appVersion: z.string().default('0.0.0'),
     port,
-    databaseUrl: z.string().url(),
-    redisUrl: z.string().url(),
+    databaseUrl: text().url(),
+    redisUrl: text().url(),
     // At least 16 characters, the same floor `scripts/dev.sh` enforces before it
     // execs turbo. One secret, two processes: the web app mints a service token
     // with it and this API verifies it. A mismatch is not a broken sign-in, it is
     // every authenticated call failing at once.
-    authSecret: z.string().min(16, 'AUTH_SECRET must be at least 16 characters'),
+    authSecret: text().min(16, 'AUTH_SECRET must be at least 16 characters'),
     // A URL, and specifically an http(s) one. `z.string().url()` alone is not
     // enough: `new URL('localhost:3000')` PARSES -- protocol `localhost:`, path
     // `3000` -- so `.url()` accepts it, and the CORS origin would then be
