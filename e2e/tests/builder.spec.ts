@@ -118,6 +118,22 @@ test('build a branching form, break it with a keyboard move, fix it, publish it'
   await expect(page.getByText('Version 1 live')).toBeVisible();
 });
 
+test('a character that cannot be saved is reported, and the next edit saves', async ({ page }) => {
+  await signUpFresh(page, 'badtext');
+  await openBuilder(page, 'Odd characters');
+  await addQuestion(page, 'short', 'Name');
+  await waitSaved(page);
+  // Set from inside the page: Firefox drops a NUL that Playwright types.
+  await questionBox(page).evaluate((box) => {
+    const prototype = Object.getPrototypeOf(box) as object;
+    Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(box, 'Name\0');
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect(page.getByText('has a character that cannot be saved')).toBeVisible();
+  await questionBox(page).fill('Name');
+  await waitSaved(page);
+});
+
 test('a second tab saving first is reported, never overwritten', async ({ page, context }) => {
   await signUpFresh(page, 'twotabs');
   await openBuilder(page, 'Shared draft');

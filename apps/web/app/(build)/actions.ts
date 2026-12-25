@@ -62,6 +62,12 @@ export type SaveDraftResult =
       readonly message: string;
     };
 
+const INVALID_DRAFT: SaveDraftResult = {
+  ok: false,
+  reason: 'invalid',
+  message: 'Something in this form is empty, too long, or has a character that cannot be saved.',
+};
+
 export async function saveDraftAction(
   id: string,
   definition: FormDefinition,
@@ -71,13 +77,7 @@ export async function saveDraftAction(
   // Parsed here too, so a draft the API would refuse is reported as "invalid"
   // with no round trip, and nothing unparsed is forwarded.
   const parsed = formDefinitionSchema.safeParse(definition);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      reason: 'invalid',
-      message: 'Something in this form is empty or too long to save.',
-    };
-  }
+  if (!parsed.success) return INVALID_DRAFT;
   try {
     const saved = await apiFetch(user, `/forms/${id}/draft`, saveDraftResultSchema, {
       method: 'PUT',
@@ -88,6 +88,7 @@ export async function saveDraftAction(
     if (error instanceof ApiError && error.code === 'CONFLICT') {
       return { ok: false, reason: 'conflict', message: error.message };
     }
+    if (error instanceof ApiError && error.code === 'INVALID') return INVALID_DRAFT;
     console.error('[web] draft save failed', error);
     return {
       ok: false,

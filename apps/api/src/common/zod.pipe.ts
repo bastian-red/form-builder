@@ -48,13 +48,27 @@ export function fieldsOf(issues: readonly { path: PropertyKey[] }[]): string[] {
   ];
 }
 
+/**
+ * Every text Postgres would refuse: a NUL, or half of a surrogate pair. Checked
+ * here, on the parsed value, so it covers every body, path and query field, and
+ * a new schema cannot forget it.
+ */
+function unstorableText(value: unknown, path: PropertyKey[] = []): { path: PropertyKey[] }[] {
+  if (typeof value === 'string') {
+    return value.includes('\0') || /\p{Surrogate}/u.test(value) ? [{ path }] : [];
+  }
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([key, child]) => unstorableText(child, [...path, key]));
+}
+
 @Injectable()
 export class ZodPipe<Out> implements PipeTransform<unknown, Out> {
   constructor(private readonly schema: ZodType<Out>) {}
 
   transform(value: unknown): Out {
     const parsed = this.schema.safeParse(value);
-    if (parsed.success) return parsed.data;
-    throw new BadRequestException(invalidBody(fieldsOf(parsed.error.issues)));
+    const issues = parsed.success ? unstorableText(parsed.data) : parsed.error.issues;
+    if (parsed.success && issues.length === 0) return parsed.data;
+    throw new BadRequestException(invalidBody(fieldsOf(issues)));
   }
 }

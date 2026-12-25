@@ -86,43 +86,38 @@ const conditionShape: z.ZodType<Condition> = z.lazy(() =>
   ]),
 );
 
-/** Depth and node count of a condition tree, for the bounds below. */
-export function conditionSize(condition: Condition): { depth: number; nodes: number } {
-  switch (condition.op) {
-    case 'all':
-    case 'any': {
-      let depth = 0;
-      let nodes = 1;
-      for (const child of condition.of) {
-        const size = conditionSize(child);
-        depth = Math.max(depth, size.depth);
-        nodes += size.nodes;
+/**
+ * Why a condition tree is too big, or null. A loop over the unparsed value, not
+ * a recursion: it runs before the recursive schema, which overflows the stack
+ * somewhere above a thousand levels.
+ */
+function tooBig(root: unknown): string | null {
+  const pending = [{ node: root, depth: 1 }];
+  let nodes = 1;
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (next.depth > MAX_CONDITION_DEPTH) {
+      return `conditions can be nested at most ${MAX_CONDITION_DEPTH} levels deep`;
+    }
+    const of = (next.node as { of?: unknown } | null | undefined)?.of;
+    if (of === undefined) continue;
+    for (const node of Array.isArray(of) ? (of as unknown[]) : [of]) {
+      nodes += 1;
+      if (nodes > MAX_CONDITION_NODES) {
+        return `a condition can have at most ${MAX_CONDITION_NODES} rules`;
       }
-      return { depth: depth + 1, nodes };
+      pending.push({ node, depth: next.depth + 1 });
     }
-    case 'not': {
-      const size = conditionSize(condition.of);
-      return { depth: size.depth + 1, nodes: size.nodes + 1 };
-    }
-    default:
-      return { depth: 1, nodes: 1 };
   }
+  return null;
 }
 
-/**
- * A condition, bounded. `z.lazy` recursion has no depth limit of its own, so a
- * hand-crafted draft nested ten thousand levels deep would be parsed (and later
- * evaluated) recursively. The bound turns that into a 400.
- */
-export const conditionSchema = conditionShape.superRefine((condition, context) => {
-  const { depth, nodes } = conditionSize(condition);
-  if (depth > MAX_CONDITION_DEPTH) {
-    context.addIssue({ code: 'custom', message: `nested deeper than ${MAX_CONDITION_DEPTH}` });
-  }
-  if (nodes > MAX_CONDITION_NODES) {
-    context.addIssue({ code: 'custom', message: `more than ${MAX_CONDITION_NODES} rules` });
-  }
-});
+/** A condition, bounded. An unbounded one is refused here, with a 400. */
+export const conditionSchema = z.preprocess((value, context) => {
+  const message = tooBig(value);
+  if (message === null) return value;
+  context.addIssue({ code: 'custom', message });
+  return z.NEVER;
+}, conditionShape);
 
 /** After answering a field: go to `to`, or stop. First matching jump wins. */
 export const jumpSchema = z.object({

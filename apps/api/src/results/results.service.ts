@@ -18,6 +18,7 @@ import {
 import { exportFilename, exportRows, type ExportRow } from '@forms/response-export';
 import {
   DomainError,
+  responseIdSchema,
   type AnswerValue,
   type FormDefinition,
   type Results,
@@ -45,12 +46,14 @@ export function encodeCursor(submittedAt: Date, id: string): string {
 }
 
 export function decodeCursor(cursor: string): { submittedAt: Date; id: string } {
-  const [at, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
+  const [at, last] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
   const submittedAt = new Date(at ?? '');
-  if (Number.isNaN(submittedAt.getTime()) || id === undefined || !/^[0-9a-f-]{36}$/u.test(id)) {
+  const id = responseIdSchema.safeParse(last);
+  // Written this way round so an invalid date, whose time is NaN, is refused too.
+  if (!(submittedAt.getTime() >= 0) || !id.success) {
     throw new DomainError('INVALID', 'That page cursor is not one this server issued.');
   }
-  return { submittedAt, id };
+  return { submittedAt, id: id.data };
 }
 
 const EXPORT_PAGE = 500;

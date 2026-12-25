@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { fieldIdSchema, formDefinitionSchema } from '../form/definition';
-import { idSchema, instantSchema, slugSchema, versionNumberSchema } from './primitives';
+import { MAX_INT4, idSchema, instantSchema, slugSchema, versionNumberSchema } from './primitives';
 
 /**
  * The owner-side form contracts (docs/SPECS.md 6).
@@ -18,7 +18,7 @@ export const createFormSchema = z.object({ title: formTitleSchema });
  */
 export const saveDraftSchema = z.object({
   definition: formDefinitionSchema,
-  revision: z.number().int().nonnegative(),
+  revision: z.number().int().nonnegative().max(MAX_INT4),
 });
 
 export const saveDraftResultSchema = z.object({ revision: z.number().int().positive() });

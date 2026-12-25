@@ -42,6 +42,9 @@ export const responseIdSchema = z
  */
 export const slugSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{3,39}$/u);
 
+/** The largest value a Postgres `integer` column holds. */
+export const MAX_INT4 = 2_147_483_647;
+
 /** A published version number. 1-based, gapless per form. */
 export const versionNumberSchema = z.number().int().positive();
 
