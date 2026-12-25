@@ -36,7 +36,12 @@ export interface ClientOptions {
  * own engine used to read, and waits for a connection forever by default.
  */
 export function driverSettings(url: string): {
-  pool: { connectionString: string; connectionTimeoutMillis: number; max?: number };
+  pool: {
+    connectionString: string;
+    connectionTimeoutMillis: number;
+    options: string;
+    max?: number;
+  };
   schema: string | undefined;
 } {
   const params = new URL(url).searchParams;
@@ -45,6 +50,8 @@ export function driverSettings(url: string): {
     pool: {
       connectionString: url,
       connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
+      // The adapter drops time zone offsets, so the session has to be in UTC.
+      options: '-c TimeZone=UTC',
       ...(limit > 0 && { max: limit }),
     },
     schema: params.get('schema') ?? undefined,
