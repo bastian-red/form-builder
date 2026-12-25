@@ -10,11 +10,14 @@
   // Verify with: turbo run dev --dry=json   (it reports globalEnvMode).
 
   // globalEnv values are hashed into the cache key, so this list is only for
-  // names that change what gets BUILT. NEXT_PUBLIC_* qualify because Next.js
+  // names that change what a task PRODUCES. NEXT_PUBLIC_* qualify because Next.js
   // inlines them into the client bundle at build time: change one and the
   // artefact is genuinely different. A secret must never appear here, because
   // its value would become part of a hash input.
-  "globalEnv": ["API_BASE_URL", "NODE_ENV"],
+  //
+  // TZ is here for the tests: CI runs them in two time zones, and without it the
+  // second run would be the first one, replayed from the cache.
+  "globalEnv": ["API_BASE_URL", "NODE_ENV", "TZ"],
 
   // Runtime configuration. Read by the process, never baked into an artefact,
   // so a change here must not invalidate a cached build.
@@ -34,7 +37,6 @@
     "REDIS_URL",
     "RESPONSES_PAGE_SIZE",
     "RESULTS_CACHE_TTL_SECONDS",
-    "TZ",
     "WEB_PORT"
   ],
 

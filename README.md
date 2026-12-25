@@ -51,7 +51,7 @@ generated forms almost never left any. Now it asserts that the case it exists fo
 | A retried save is one row | 20 concurrent identical `PUT`s, one row (`respond.test.ts`) |
 | A submitted response is final | the save locks the row and refuses a submitted one with `409` (an identical retry answers as it did), plus a trigger that refuses any later `UPDATE` (`respond.test.ts`) |
 | Two tabs never overwrite each other's draft | `PUT /forms/:id/draft` carries the revision it was based on, `409` otherwise (`forms.test.ts`, E2E) |
-| Results stay fast | 100,000 completed responses: unfiltered p95 **61–98 ms** (budget 150), filtered p95 **389–581 ms** (budget 1,500), measured across runs (`scale.test.ts`) |
+| Results stay fast | 100,000 completed responses: unfiltered p95 **61–90 ms** (budget 150), filtered p95 **342–575 ms** (budget 1,500) (`scale.test.ts`, [conditions](#how-the-speed-was-measured)) |
 | The results counters never drift from the rows | after concurrent traffic, a full recount equals the incremental counters (`respond.test.ts`, property test in `counters.test.ts`) |
 | Rate limits apply where they are meant to | the 5/min sign-in budget refuses the sixth attempt and does **not** limit the form list (`auth.test.ts`) |
 | `pnpm dev` works from a fresh clone | `scripts/dev-smoke.sh`, with every `.env` name stripped from its environment |
@@ -79,6 +79,15 @@ Two Postgres behaviours this ran into, each now behind a test:
 - **`now()` is when the transaction began.** Under concurrent saves, one that began before the
   row's inserter and then waited on its lock stamped an `updated_at` earlier than `started_at`.
   The CHECK refused it, and the test that hammers one response id with 20 saves found it.
+
+### How the speed was measured
+
+`./scripts/integration.sh scale --reporter=verbose`, five runs in a row on 25 December 2026. Each run
+sends 15 requests per report, one at a time, to the real API over HTTP, and clears the cache before
+every filtered one. The machine was a laptop (Core i5-1135G7, Node 24, Postgres 16 in Docker with
+its data in memory) with a desktop session open and nothing else heavy running. The figures are the
+lowest and highest p95 of the five runs. The typical request (p50) took 17–20 ms unfiltered and
+310–431 ms filtered. With other work on the same machine, one unfiltered run reached 427 ms.
 
 `pnpm db:recount` rebuilds every version's counters from the responses under an exclusive advisory
 lock that saves take in shared mode. It is the repair tool, and the seed uses it.
