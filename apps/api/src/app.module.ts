@@ -26,7 +26,7 @@ import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
 import { DomainErrorFilter } from './common/domain-error.filter';
 import { SessionGuard } from './common/session.guard';
-import { throttlers } from './common/throttle';
+import { FallbackThrottlerStorage, throttlers } from './common/throttle';
 import { FormsController } from './forms/forms.controller';
 import { FormsService } from './forms/forms.service';
 import { HealthController } from './health/health.controller';
@@ -44,7 +44,7 @@ import { ResultsService } from './results/results.service';
       inject: [API_CONFIG, RedisService],
       useFactory: (config: ApiConfig, redis: RedisService) => ({
         throttlers: throttlers(config),
-        storage: new ThrottlerStorageRedisService(redis.client),
+        storage: new FallbackThrottlerStorage(new ThrottlerStorageRedisService(redis.client)),
       }),
     }),
   ],

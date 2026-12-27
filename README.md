@@ -51,6 +51,7 @@ generated forms almost never left any. Now it asserts that the case it exists fo
 | A retried save is one row | 20 concurrent identical `PUT`s, one row (`respond.test.ts`) |
 | A submitted response is final | the save locks the row and refuses a submitted one with `409` (an identical retry answers as it did), plus a trigger that refuses any later `UPDATE` (`respond.test.ts`) |
 | Two tabs never overwrite each other's draft | `PUT /forms/:id/draft` carries the revision it was based on, `409` otherwise (`forms.test.ts`, E2E) |
+| Losing the connection loses nothing typed | the builder saves on return, and a respondent can send again (`offline.spec.ts`) |
 | Results stay fast | 100,000 completed responses: unfiltered p95 **61–90 ms** (budget 150), filtered p95 **342–575 ms** (budget 1,500) (`scale.test.ts`, [conditions](#how-the-speed-was-measured)) |
 | The results counters never drift from the rows | after concurrent traffic, a full recount equals the incremental counters (`respond.test.ts`, property test in `counters.test.ts`) |
 | Rate limits apply where they are meant to | the 5/min sign-in budget refuses the sixth attempt and does **not** limit the form list (`auth.test.ts`) |

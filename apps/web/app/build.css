@@ -75,6 +75,10 @@
   color: var(--muted);
 }
 
+.app-bar .button {
+  white-space: nowrap;
+}
+
 /* ==========================================================================
    The form list: a ledger
    ========================================================================== */
@@ -246,6 +250,7 @@
 }
 
 .builder-save[data-state='conflict'],
+.builder-save[data-state='gone'],
 .builder-save[data-state='failed'],
 .builder-save[data-state='invalid'] {
   color: var(--danger);
@@ -268,6 +273,11 @@
 .builder-notice {
   margin: var(--s-3) var(--s-6) 0;
   align-items: flex-start;
+}
+
+/* Clear of the sticky bar when focus scrolls to it. */
+.builder-notice .button {
+  scroll-margin-top: 96px;
 }
 
 .builder-issues {
@@ -312,8 +322,29 @@
   top: 64px;
   max-height: calc(100vh - 64px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-left: 1px solid var(--hairline);
   background: var(--bg);
+}
+
+/* Outside the spine: the gutter's lines are measured from the first question. */
+.block-body.sheet-start {
+  /* The narrowest gutter, so with a jump or two it lines up with the questions. */
+  width: calc(100% - 40px);
+  margin: 0 0 var(--s-3) 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.sheet-start .block-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet-start[aria-pressed='true'] {
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 /* --- The spine and its gutter -------------------------------------------------- */
@@ -591,6 +622,10 @@ kbd {
   word-break: break-all;
 }
 
+.inspector-copy {
+  justify-self: start;
+}
+
 .options {
   display: grid;
   gap: var(--s-2);
@@ -675,6 +710,7 @@ kbd {
 .palette-list {
   max-height: 360px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   margin: var(--s-3) 0;
   padding: 0;
   list-style: none;
@@ -857,6 +893,7 @@ kbd {
 }
 
 .report-card-title {
+  text-wrap: balance;
   font-family: var(--font-question-stack);
   font-weight: 500;
   font-size: 21px;
@@ -1124,6 +1161,7 @@ kbd {
 }
 
 .quote {
+  text-wrap: pretty;
   padding-left: var(--s-3);
   border-left: 2px solid var(--hairline);
   font-family: var(--font-question-stack);
@@ -1209,5 +1247,30 @@ kbd {
 
   .app-user {
     display: none;
+  }
+}
+
+/* The name of the form gets the room: the mark alone is the brand here, still read out. */
+@media (max-width: 600px) {
+  .app-bar .brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .kpis {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .kpi:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .app-trail li:first-child,
+  .app-trail li:last-child {
+    flex: none;
   }
 }

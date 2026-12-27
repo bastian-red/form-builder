@@ -1,8 +1,9 @@
 'use client';
 
-import { useTransition } from 'react';
+import { useState, useTransition } from 'react';
 
 import { setAcceptingAction } from '../../app/(build)/actions';
+import { reach } from '../../lib/reach';
 
 /**
  * Open or closed, said in a word beside a glyph, with the one button that
@@ -17,6 +18,7 @@ export function AcceptingToggle({
   readonly accepting: boolean;
 }) {
   const [pending, start] = useTransition();
+  const [failed, setFailed] = useState(false);
   return (
     <div className="accepting" data-state={accepting ? 'open' : 'closed'}>
       <p className="accepting-state">
@@ -33,11 +35,18 @@ export function AcceptingToggle({
             !window.confirm('Close this form? People answering it now will not be able to submit.')
           )
             return;
-          start(() => setAcceptingAction(formId, !accepting));
+          start(async () =>
+            setFailed(!(await reach(() => setAcceptingAction(formId, !accepting), false))),
+          );
         }}
       >
         {pending ? 'Updating' : accepting ? 'Close form' : 'Reopen form'}
       </button>
+      {failed ? (
+        <p className="form-error" role="alert">
+          Not changed. Check your connection and try again.
+        </p>
+      ) : null}
     </div>
   );
 }

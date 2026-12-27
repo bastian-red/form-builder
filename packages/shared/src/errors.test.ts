@@ -49,6 +49,7 @@ describe('HTTP_STATUS', () => {
   it('answers 404 for not yours, 410 for closed, 422 for a refused publish', () => {
     expect(HTTP_STATUS.NOT_FOUND).toBe(404);
     expect(HTTP_STATUS.GONE).toBe(410);
+    expect(HTTP_STATUS.UNAVAILABLE).toBe(503);
     expect(HTTP_STATUS.FORBIDDEN).toBe(403);
     expect(HTTP_STATUS.UNPROCESSABLE).toBe(422);
   });

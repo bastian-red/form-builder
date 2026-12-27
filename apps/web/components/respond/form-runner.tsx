@@ -28,7 +28,8 @@ import {
 import type { AnswerProblem, AnswerValue, Answers, FieldId, FormDefinition } from '@forms/shared';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 
-import { saveResponseAction } from '../../app/(respond)/actions';
+import { saveResponseAction, type SaveResponseOutcome } from '../../app/(respond)/actions';
+import { reach } from '../../lib/reach';
 import { KEYCAPS, QuestionInput, keyboardHint } from './question-input';
 
 interface Props {
@@ -45,6 +46,14 @@ interface Stored {
   readonly history: FieldId[];
   readonly phase: Phase;
 }
+
+/** The request never left the browser. */
+const NOT_SENT: SaveResponseOutcome = {
+  ok: false,
+  code: 'NETWORK',
+  message: 'Your answers could not be sent. Check your connection and try again.',
+  problems: [],
+};
 
 function storageKey(versionId: string): string {
   return `form-builder:response:${versionId}`;
@@ -162,13 +171,15 @@ export function FormRunner({ definition, versionId, mode }: Props) {
           const job = queued.current;
           queued.current = null;
           inFlight.current = true;
-          const outcome = await saveResponseAction(ensureId(), {
+          const input = {
             formVersionId: versionId,
             answers: submission(job.history, job.answers),
             currentFieldId: job.history.at(-1) ?? null,
             complete: false,
             ...trap(),
-          });
+          };
+          // One lost here is no loss: the next save carries every answer so far.
+          const outcome = await reach(() => saveResponseAction(ensureId(), input), NOT_SENT);
           inFlight.current = false;
           if (!outcome.ok && outcome.code === 'GONE') setPhase('closed');
         }
@@ -193,6 +204,7 @@ export function FormRunner({ definition, versionId, mode }: Props) {
   const goBack = () => {
     if (history.length <= 1) return;
     setError(null);
+    setNotice(null);
     setDirection('back');
     setHistory((previous) => previous.slice(0, -1));
   };
@@ -203,13 +215,14 @@ export function FormRunner({ definition, versionId, mode }: Props) {
       return;
     }
     startSubmit(async () => {
-      const outcome = await saveResponseAction(ensureId(), {
+      const input = {
         formVersionId: versionId,
         answers: submission(finalHistory, answers),
         currentFieldId: null,
         complete: true,
         ...trap(),
-      });
+      };
+      const outcome = await reach(() => saveResponseAction(ensureId(), input), NOT_SENT);
       if (outcome.ok) {
         setPhase('done');
         return;
@@ -262,6 +275,7 @@ export function FormRunner({ definition, versionId, mode }: Props) {
       return;
     }
     setError(null);
+    setNotice(null);
     const next = nextField(definition, history, answers);
     if (next === null) {
       finish(history);

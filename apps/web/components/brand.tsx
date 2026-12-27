@@ -12,7 +12,7 @@ export function Brand({ href = '/' }: { readonly href?: string }) {
         <path d="M9 3H4.5v8H9" stroke="currentColor" strokeWidth="1.6" fill="none" />
         <circle cx="9" cy="11" r="1.6" fill="currentColor" />
       </svg>
-      form-builder
+      <span className="brand-name">form-builder</span>
     </Link>
   );
 }

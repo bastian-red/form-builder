@@ -58,7 +58,7 @@ export type SaveDraftResult =
   | { readonly ok: true; readonly revision: number }
   | {
       readonly ok: false;
-      readonly reason: 'conflict' | 'invalid' | 'failed';
+      readonly reason: 'conflict' | 'gone' | 'invalid' | 'failed';
       readonly message: string;
     };
 
@@ -89,6 +89,9 @@ export async function saveDraftAction(
       return { ok: false, reason: 'conflict', message: error.message };
     }
     if (error instanceof ApiError && error.code === 'INVALID') return INVALID_DRAFT;
+    if (error instanceof ApiError && error.code === 'NOT_FOUND') {
+      return { ok: false, reason: 'gone', message: 'This form was deleted.' };
+    }
     console.error('[web] draft save failed', error);
     return {
       ok: false,
@@ -124,17 +127,29 @@ export async function publishAction(id: string): Promise<PublishActionResult> {
   }
 }
 
-export async function setAcceptingAction(id: string, accepting: boolean): Promise<void> {
+/** Whether it was changed. */
+export async function setAcceptingAction(id: string, accepting: boolean): Promise<boolean> {
   const user = await currentUser();
-  await apiFetch(user, `/forms/${id}`, z.unknown(), { method: 'PATCH', body: { accepting } });
+  try {
+    await apiFetch(user, `/forms/${id}`, z.unknown(), { method: 'PATCH', body: { accepting } });
+  } catch (error) {
+    console.error('[web] opening or closing a form failed', error);
+    return false;
+  }
   revalidatePath('/');
   revalidatePath(`/forms/${id}/results`);
+  return true;
 }
 
-export async function deleteFormAction(form: FormData): Promise<void> {
+/** Leaves for the list when the form is gone; answers `false` when it is not. */
+export async function deleteFormAction(id: string): Promise<false> {
   const user = await currentUser();
-  const id = String(form.get('id') ?? '');
-  await apiFetch(user, `/forms/${id}`, z.unknown(), { method: 'DELETE' });
+  try {
+    await apiFetch(user, `/forms/${id}`, z.unknown(), { method: 'DELETE' });
+  } catch (error) {
+    console.error('[web] delete form failed', error);
+    return false;
+  }
   revalidatePath('/');
   redirect('/');
 }

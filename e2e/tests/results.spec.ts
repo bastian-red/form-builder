@@ -76,3 +76,20 @@ test("the response table pages, and the CSV carries that version's columns", asy
   expect((await download).suggestedFilename()).toMatch(/^product-feedback-survey-v\d+\.csv$/u);
   void DEMO_FORM_TITLE;
 });
+
+test('a question has the same number in the funnel and on its card', async ({ page }) => {
+  await signIn(page);
+  const id = await demoFormId(page);
+  await page.goto(`/forms/${id}/results`);
+  const funnel = page.getByRole('region', { name: 'Where people stop' });
+  await funnel.getByText('Show as a table').click();
+  const steps = await funnel.locator('tbody tr > :first-child').allInnerTexts();
+  const cards = await page.locator('.report-card:has(.report-card-number)').evaluateAll((all) =>
+    all.map((card) => {
+      const text = (selector: string) => card.querySelector(selector)?.textContent?.trim() ?? '';
+      return `${text('.report-card-number')}. ${text('.report-card-title')}`;
+    }),
+  );
+  expect(cards.length).toBeGreaterThan(5);
+  for (const card of cards) expect(steps).toContain(card);
+});

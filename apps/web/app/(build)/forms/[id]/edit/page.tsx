@@ -1,32 +1,32 @@
-import { formDetailSchema, idSchema } from '@forms/shared';
-import { notFound } from 'next/navigation';
+import type { Metadata } from 'next';
 
 import { AppBar } from '../../../../../components/app-bar';
 import { Builder } from '../../../../../components/builder/builder';
-import { ApiError, apiFetch } from '../../../../../lib/api';
 import { appBaseUrl } from '../../../../../lib/config';
-import { requireUser } from '../../../../../lib/session';
+import { loadForm } from '../../../../../lib/form';
 
-export const metadata = { title: 'Builder' };
+type Params = Promise<{ id: string }>;
 
-export default async function EditPage({ params }: { params: Promise<{ id: string }> }) {
+const load = async (params: Params) => {
   const { id } = await params;
-  const user = await requireUser(`/forms/${id}/edit`);
-  if (!idSchema.safeParse(id).success) notFound();
+  return loadForm(id, `/forms/${id}/edit`);
+};
 
-  let detail;
-  try {
-    detail = await apiFetch(user, `/forms/${id}`, formDetailSchema);
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) notFound();
-    throw error;
-  }
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  return { title: `Build: ${(await load(params)).detail.draft.title}` };
+}
+
+export default async function EditPage({ params }: { params: Params }) {
+  const { user, detail } = await load(params);
 
   return (
     <>
       <AppBar
         user={user}
-        trail={[{ label: detail.draft.title, href: `/forms/${id}/edit` }, { label: 'Build' }]}
+        trail={[
+          { label: detail.draft.title, href: `/forms/${detail.id}/edit` },
+          { label: 'Build' },
+        ]}
       />
       <main id="main" className="builder-page">
         <h1 className="sr-only">Build “{detail.draft.title}”</h1>

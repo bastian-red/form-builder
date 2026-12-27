@@ -25,7 +25,13 @@ import type {
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 
-import { publishAction, saveDraftAction } from '../../app/(build)/actions';
+import {
+  deleteFormAction,
+  publishAction,
+  saveDraftAction,
+  type PublishActionResult,
+  type SaveDraftResult,
+} from '../../app/(build)/actions';
 import {
   duplicateField,
   insertField,
@@ -34,12 +40,13 @@ import {
   removeField,
   updateField,
 } from '../../lib/draft';
+import { reach } from '../../lib/reach';
 import { FormRunner } from '../respond/form-runner';
 import { InsertPalette } from './insert-palette';
 import { Inspector } from './inspector';
 import { ENDING_ID, Spine } from './spine';
 
-type SaveState = 'saved' | 'unsaved' | 'saving' | 'invalid' | 'conflict' | 'failed';
+type SaveState = 'saved' | 'unsaved' | 'saving' | 'invalid' | 'conflict' | 'gone' | 'failed';
 
 const SAVE_LABEL: Record<SaveState, { glyph: string; word: string }> = {
   saved: { glyph: '✓', word: 'Saved' },
@@ -47,7 +54,20 @@ const SAVE_LABEL: Record<SaveState, { glyph: string; word: string }> = {
   saving: { glyph: '↻', word: 'Saving' },
   invalid: { glyph: '⚠', word: 'Not saved: something is empty' },
   conflict: { glyph: '✕', word: 'Saved from another tab' },
+  gone: { glyph: '✕', word: 'Not saved' },
   failed: { glyph: '✕', word: 'Not saved, retrying' },
+};
+
+/** The request never left the browser. */
+const SAVE_NOT_SENT: SaveDraftResult = {
+  ok: false,
+  reason: 'failed',
+  message: 'Not saved. Check your connection; the builder will retry.',
+};
+const PUBLISH_NOT_SENT: PublishActionResult = {
+  ok: false,
+  message: 'The form could not be published. Check your connection and try again.',
+  issues: [],
 };
 
 interface Props {
@@ -85,12 +105,19 @@ export function Builder({
     issues: AnalyzerIssue[];
   } | null>(null);
   const [publishing, startPublish] = useTransition();
+  /** The form as it was before the last deleted question, until something else changes. */
+  const [deleted, setDeleted] = useState<{
+    id: string;
+    position: number;
+    before: FormDefinition;
+  } | null>(null);
 
   const revision = useRef(initialRevision);
   const latest = useRef(definition);
-  const saving = useRef(false);
+  const sending = useRef<Promise<boolean> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const halted = useRef(false);
+  const side = useRef<HTMLElement | null>(null);
 
   // Set once React has attached the handlers. The server-rendered builder looks
   // identical before hydration, and a "/" pressed in that window does nothing;
@@ -124,37 +151,44 @@ export function Builder({
   );
 
   // --- Autosave ---------------------------------------------------------------
-  const flush = useCallback(async (): Promise<boolean> => {
-    if (halted.current) return false;
-    if (saving.current) return false;
-    saving.current = true;
-    setSaveState('saving');
-    const sent = latest.current;
-    const result = await saveDraftAction(formId, sent, revision.current);
-    saving.current = false;
-    if (result.ok) {
-      revision.current = result.revision;
-      setPublished((previous) => ({ ...previous, dirty: true }));
-      if (latest.current !== sent) {
+  /** Whether everything typed so far is saved. */
+  const flush = useCallback((): Promise<boolean> => {
+    const send = async (): Promise<boolean> => {
+      setSaveState('saving');
+      const sent = latest.current;
+      const result = await reach(
+        () => saveDraftAction(formId, sent, revision.current),
+        SAVE_NOT_SENT,
+      );
+      if (result.ok) {
+        revision.current = result.revision;
+        setPublished((previous) => ({ ...previous, dirty: true }));
         // Changed while saving: send again.
-        setSaveState('unsaved');
-        return flush();
+        if (latest.current !== sent) return send();
+        setSaveState('saved');
+        setSaveMessage(null);
+        return true;
       }
-      setSaveState('saved');
-      setSaveMessage(null);
-      return true;
-    }
-    setSaveMessage(result.message);
-    if (result.reason === 'conflict') {
-      halted.current = true;
-      setSaveState('conflict');
-    } else if (result.reason === 'invalid') {
-      setSaveState('invalid');
-    } else {
-      setSaveState('failed');
-      timer.current = setTimeout(() => void flush(), 4000);
-    }
-    return false;
+      setSaveMessage(result.message);
+      if (result.reason === 'conflict' || result.reason === 'gone') {
+        halted.current = true;
+        setSaveState(result.reason);
+      } else if (result.reason === 'invalid') {
+        setSaveState('invalid');
+      } else {
+        setSaveState('failed');
+        if (timer.current !== null) clearTimeout(timer.current);
+        timer.current = setTimeout(() => void flush(), 4000);
+      }
+      return false;
+    };
+    if (halted.current) return Promise.resolve(false);
+    // One at a time. Whoever asks during a save waits for it: Publish did not, and
+    // reported a save that was going well as one that had failed.
+    sending.current ??= send().finally(() => {
+      sending.current = null;
+    });
+    return sending.current;
   }, [formId]);
 
   const change = useCallback(
@@ -164,6 +198,7 @@ export function Builder({
         latest.current = value;
         return value;
       });
+      setDeleted(null);
       if (halted.current) return;
       setSaveState('unsaved');
       setPublishOutcome(null);
@@ -207,6 +242,13 @@ export function Builder({
     setSelectedId(field.id);
   };
 
+  /** On a narrow screen the inspector is under the sheet, so a choice has to lead there. */
+  const select = (id: string | null) => {
+    setSelectedId(id);
+    if (window.matchMedia('(max-width: 900px)').matches)
+      requestAnimationFrame(() => side.current?.scrollIntoView());
+  };
+
   const publish = () => {
     startPublish(async () => {
       if (timer.current !== null) clearTimeout(timer.current);
@@ -218,7 +260,7 @@ export function Builder({
         });
         return;
       }
-      const outcome = await publishAction(formId);
+      const outcome = await reach(() => publishAction(formId), PUBLISH_NOT_SENT);
       if (outcome.ok) {
         setPublished({ version: outcome.result.version, dirty: false });
         setPublishOutcome({
@@ -286,7 +328,9 @@ export function Builder({
             className="button button-primary"
             type="button"
             onClick={publish}
-            disabled={publishing || hasErrors(issues) || saveState === 'conflict'}
+            disabled={
+              publishing || hasErrors(issues) || saveState === 'conflict' || saveState === 'gone'
+            }
             aria-describedby="publish-why"
           >
             {publishing ? 'Publishing' : 'Publish'}
@@ -304,9 +348,9 @@ export function Builder({
         </div>
       </div>
 
-      {saveState === 'conflict' || saveState === 'invalid' || saveState === 'failed' ? (
+      {['conflict', 'gone', 'invalid', 'failed'].includes(saveState) ? (
         <div
-          className={`notice builder-notice${saveState === 'conflict' ? ' notice-danger' : ''}`}
+          className={`notice builder-notice${saveState === 'conflict' || saveState === 'gone' ? ' notice-danger' : ''}`}
           role="alert"
         >
           <span aria-hidden="true">{save.glyph}</span>
@@ -318,6 +362,25 @@ export function Builder({
           ) : null}
         </div>
       ) : null}
+
+      {deleted === null ? null : (
+        <div className="notice builder-notice" role="status">
+          <span>Question {deleted.position + 1} was deleted.</span>
+          {/* Focused, because the button that was pressed went with the question. */}
+          <button
+            key={deleted.id}
+            className="button"
+            type="button"
+            autoFocus
+            onClick={() => {
+              change(deleted.before);
+              setSelectedId(deleted.id);
+            }}
+          >
+            Undo
+          </button>
+        </div>
+      )}
 
       {publishOutcome === null ? null : (
         <div
@@ -351,18 +414,38 @@ export function Builder({
               </p>
             </div>
           ) : null}
+          <button
+            className="block-body sheet-start"
+            type="button"
+            aria-pressed={selectedId === null}
+            onClick={() => select(null)}
+          >
+            <span className="block-head">
+              <span className="block-number mono" aria-hidden="true">
+                ▸
+              </span>
+              <span className="block-type">Start: welcome text, public link</span>
+            </span>
+            <span className="block-title">
+              {definition.description ?? 'Opens on the first question'}
+            </span>
+          </button>
           <Spine
             definition={definition}
             selectedId={selectedId}
             issuesByField={issuesByField}
             broken={broken}
-            onSelect={setSelectedId}
+            onSelect={select}
             onMove={(from, to) => change((previous) => moveField(previous, from, to))}
             onInsert={(at) => setPalette({ open: true, at })}
           />
         </section>
 
-        <aside className="builder-side" aria-label={showPreview ? 'Preview' : 'Inspector'}>
+        <aside
+          ref={side}
+          className="builder-side"
+          aria-label={showPreview ? 'Preview' : 'Inspector'}
+        >
           {showPreview ? (
             <div className="preview-frame">
               <FormRunner definition={definition} versionId={null} mode="preview" />
@@ -386,6 +469,7 @@ export function Builder({
                   definition.fields[selectedIndex + 1] ?? definition.fields[selectedIndex - 1];
                 change((previous) => removeField(previous, selected.id));
                 setSelectedId(neighbour?.id ?? null);
+                setDeleted({ id: selected.id, position: selectedIndex, before: definition });
               }}
               onInsertBelow={() => setPalette({ open: true, at: selectedIndex + 1 })}
             />
@@ -393,10 +477,12 @@ export function Builder({
             <EndingEditor definition={definition} onChange={change} />
           ) : (
             <FormSettings
+              formId={formId}
               definition={definition}
               onChange={change}
               publicUrl={publicUrl}
               published={published.version !== null}
+              responses={versions.reduce((sum, version) => sum + version.responses, 0)}
             />
           )}
         </aside>
@@ -458,16 +544,33 @@ function EndingEditor({
 }
 
 function FormSettings({
+  formId,
   definition,
   onChange,
   publicUrl,
   published,
+  responses,
 }: {
+  readonly formId: string;
   readonly definition: FormDefinition;
   readonly onChange: (next: FormDefinition) => void;
   readonly publicUrl: string;
   readonly published: boolean;
+  readonly responses: number;
 }) {
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const [deleteFailed, setDeleteFailed] = useState(false);
+  const [deleting, startDelete] = useTransition();
+
+  const remove = () => {
+    const answers =
+      responses === 0
+        ? ''
+        : ` and its ${String(responses)} ${responses === 1 ? 'response' : 'responses'}`;
+    if (!window.confirm(`Delete “${definition.title}”${answers}? This cannot be undone.`)) return;
+    startDelete(async () => setDeleteFailed(!(await reach(() => deleteFormAction(formId), false))));
+  };
+
   return (
     <div className="inspector">
       <h2 className="inspector-title">Form</h2>
@@ -496,7 +599,41 @@ function FormSettings({
             {published ? 'Share this with respondents.' : 'Live once you publish.'}
           </span>
           <code className="mono inspector-link">{publicUrl}</code>
+          <button
+            className="button inspector-copy"
+            type="button"
+            onClick={() => {
+              // Refused without a permission, and absent without HTTPS.
+              void Promise.resolve(navigator.clipboard?.writeText(publicUrl).then(() => true))
+                .catch(() => false)
+                .then((done) => setCopied(done === true));
+            }}
+          >
+            Copy link
+          </button>
+          <span className="field-hint" role="status">
+            {copied === null
+              ? null
+              : copied
+                ? 'Copied.'
+                : 'Could not copy. Select the link and copy it by hand.'}
+          </span>
         </div>
+      </section>
+      <section className="inspector-section" aria-label="Delete this form">
+        <button
+          className="button button-danger inspector-copy"
+          type="button"
+          onClick={remove}
+          disabled={deleting}
+        >
+          {deleting ? 'Deleting' : 'Delete form'}
+        </button>
+        {deleteFailed ? (
+          <p className="form-error" role="alert">
+            Not deleted. Check your connection and try again.
+          </p>
+        ) : null}
       </section>
       <p className="field-hint">
         Select a question on the sheet to edit it, or the Ending to edit the closing screen.

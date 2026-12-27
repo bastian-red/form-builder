@@ -397,26 +397,26 @@ function trim(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
-export function Funnel({ steps, started }: { steps: readonly FunnelStep[]; started: number }) {
+/** Numbered as the author sees the form, so a question nobody reached leaves a gap. */
+export function Funnel({ funnel, started }: { funnel: readonly FunnelStep[]; started: number }) {
+  const steps = funnel
+    .map((step, index) => ({ ...step, name: `${String(index + 1)}. ${step.title}` }))
+    .filter((step) => step.reached > 0 || started === 0);
   return (
     <>
       <BarList
         label="Responses that reached each question"
         whole={started}
-        rows={steps.map((step, index) => ({
+        rows={steps.map((step) => ({
           key: step.fieldId,
-          label: `${String(index + 1)}. ${step.title}`,
+          label: step.name,
           count: step.reached,
         }))}
       />
       <TableView
         caption="Completion funnel"
         head={['Question', 'Reached', 'Share of starts']}
-        rows={steps.map((step, index) => [
-          `${String(index + 1)}. ${step.title}`,
-          step.reached,
-          percent(step.reached, started),
-        ])}
+        rows={steps.map((step) => [step.name, step.reached, percent(step.reached, started)])}
       />
     </>
   );

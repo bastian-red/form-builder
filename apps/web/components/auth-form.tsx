@@ -45,6 +45,7 @@ export function AuthForm({ mode, next, action }: AuthFormProps) {
           minLength={mode === 'sign-up' ? 12 : 1}
           autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'}
         />
+        {mode === 'sign-up' ? <span className="field-hint">At least 12 characters.</span> : null}
       </label>
       {state.error === null ? null : (
         <p className="form-error" role="alert">

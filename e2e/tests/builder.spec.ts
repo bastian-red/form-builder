@@ -4,7 +4,15 @@
  */
 import type { Page } from '@playwright/test';
 
-import { expect, openBuilder, questionBox, signUpFresh, test } from '../fixtures';
+import {
+  demoFormId,
+  expect,
+  openBuilder,
+  questionBox,
+  signIn,
+  signUpFresh,
+  test,
+} from '../fixtures';
 
 async function addQuestion(page: Page, type: string, title: string) {
   await expect(page.locator('.builder[data-ready]')).toBeVisible();
@@ -165,4 +173,61 @@ test('the preview runs the real respondent renderer and follows the logic', asyn
   await preview.getByText('No', { exact: true }).click();
   await preview.getByRole('button', { name: /Submit/u }).click();
   await expect(preview.getByRole('heading', { name: 'Thank you' })).toBeVisible();
+});
+
+test('the welcome text and the public link stay in reach once there are questions', async ({
+  page,
+}) => {
+  await signUpFresh(page, 'start');
+  await openBuilder(page, 'With a welcome');
+  await addQuestion(page, 'yes', 'Shall we begin?');
+  await page.getByRole('button', { name: /^Start: welcome text/u }).click();
+  await page.getByLabel('Welcome text').fill('Two minutes of your time.');
+  await expect(page.locator('.inspector-link')).toContainText('/f/');
+  await waitSaved(page);
+  await page.reload();
+  await expect(page.locator('.sheet-start')).toContainText('Two minutes of your time.');
+});
+
+test('a deleted question comes back with Undo, logic included', async ({ page }) => {
+  await signUpFresh(page, 'undo');
+  await openBuilder(page, 'Undo a delete');
+  await addQuestion(page, 'yes', 'Do you drive?');
+  await addQuestion(page, 'yes', 'Do you own a car?');
+  await page.getByLabel('Only when…').check();
+  await expect(page.locator('.block-logic')).toHaveCount(1);
+
+  await page.locator('.block-body').filter({ hasText: 'Do you drive?' }).first().click();
+  await page.getByRole('button', { name: 'Delete question' }).click();
+  await expect(page.locator('.block')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.block')).toHaveCount(2);
+  await expect(page.locator('.block-logic')).toHaveText(/Do you drive\?/u);
+  await expect(page.locator('.block-issue')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeHidden();
+  await waitSaved(page);
+  await page.reload();
+  await expect(page.locator('.block')).toHaveCount(2);
+});
+
+test('a form is deleted only after a yes, and leaves the list', async ({ page }) => {
+  await signUpFresh(page, 'delete');
+  await openBuilder(page, 'Short-lived');
+  page.once('dialog', (dialog) => void dialog.dismiss());
+  await page.getByRole('button', { name: 'Delete form' }).click();
+  await expect(page).toHaveURL(/\/edit$/u);
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('button', { name: 'Delete form' }).click();
+  await expect(page.getByText('No forms yet.')).toBeVisible();
+});
+
+test('on a phone, choosing a question brings its settings into view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto(`/forms/${await demoFormId(page)}/edit`);
+  await expect(page.locator('.builder[data-ready]')).toBeVisible();
+  await expect(page.locator('.inspector')).not.toBeInViewport();
+  await page.locator('.block-body').first().click();
+  await expect(page.locator('.inspector-title')).toBeInViewport();
 });

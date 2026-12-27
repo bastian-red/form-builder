@@ -5,6 +5,7 @@ import {
   isCheckViolation,
   isForeignKeyViolation,
   isNotFound,
+  isUnavailable,
   isUniqueViolation,
   violatedConstraint,
   violatedUniqueIndex,
@@ -66,6 +67,12 @@ const everything = {
   typedForeignKey,
   notFound,
   unreachable,
+  dropped: new Error('Connection terminated unexpectedly'),
+  silent: new Error('Connection terminated due to connection timeout'),
+  droppedMidTransaction: new Error(
+    'Client has encountered a connection error and is not queryable',
+  ),
+  stopping: raised('P2010', '57P01', 'terminating connection due to administrator command'),
   plain: new Error('boom'),
   empty: {},
   null: null,
@@ -78,6 +85,11 @@ describe('each predicate recognises its own errors and no other', () => {
     ['isCheckViolation', isCheckViolation, ['typedCheck', 'rawCheck', 'trigger']],
     ['isForeignKeyViolation', isForeignKeyViolation, ['typedForeignKey']],
     ['isNotFound', isNotFound, ['notFound']],
+    [
+      'isUnavailable',
+      isUnavailable,
+      ['unreachable', 'dropped', 'silent', 'droppedMidTransaction', 'stopping'],
+    ],
   ] as const)('%s', (_name, predicate, expected) => {
     const matched = Object.entries(everything)
       .filter(([, error]) => predicate(error))

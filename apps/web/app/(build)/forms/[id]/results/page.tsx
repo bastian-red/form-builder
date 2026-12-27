@@ -1,6 +1,4 @@
 import {
-  formDetailSchema,
-  idSchema,
   responsesPageSchema,
   resultsSchema,
   type Field,
@@ -8,6 +6,7 @@ import {
   type ResponsesPage,
   type Results,
 } from '@forms/shared';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
@@ -15,11 +14,23 @@ import { AppBar } from '../../../../../components/app-bar';
 import { FieldChart, Funnel, percent } from '../../../../../components/results/charts';
 import { AcceptingToggle } from '../../../../../components/results/accepting-toggle';
 import { ApiError, apiFetch, query } from '../../../../../lib/api';
-import { requireUser } from '../../../../../lib/session';
+import { loadForm } from '../../../../../lib/form';
 
-export const metadata = { title: 'Results' };
-
+type Params = Promise<{ id: string }>;
 type Search = Promise<{ version?: string; filter?: string; tab?: string; cursor?: string }>;
+
+const load = async (params: Params, search: Search) => {
+  const { id } = await params;
+  return loadForm(id, `/forms/${id}/results${query({ ...(await search) })}`);
+};
+
+export async function generateMetadata(page: {
+  params: Params;
+  searchParams: Search;
+}): Promise<Metadata> {
+  const { detail } = await load(page.params, page.searchParams);
+  return { title: `Results: ${detail.draft.title}` };
+}
 
 /** The filter travels as one select value: `fieldId:value`. */
 function splitFilter(raw: string | undefined): { field: string; value: string } | null {
@@ -92,34 +103,28 @@ export default async function ResultsPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ id: string }>;
+  params: Params;
   searchParams: Search;
 }) {
-  const { id } = await params;
   const search = await searchParams;
-  const user = await requireUser(`/forms/${id}/results${query({ ...search })}`);
-  if (!idSchema.safeParse(id).success) notFound();
+  const { user, detail } = await load(params, searchParams);
+  const id = detail.id;
 
   const filter = splitFilter(search.filter);
   const version = search.version && /^\d{1,6}$/u.test(search.version) ? search.version : undefined;
 
-  let detail;
   let results: Results;
   try {
-    [detail, results] = await Promise.all([
-      apiFetch(user, `/forms/${id}`, formDetailSchema),
-      apiFetch(
-        user,
-        `/forms/${id}/results${query({ version, filterField: filter?.field, filterValue: filter?.value })}`,
-        resultsSchema,
-      ),
-    ]);
+    results = await apiFetch(
+      user,
+      `/forms/${id}/results${query({ version, filterField: filter?.field, filterValue: filter?.value })}`,
+      resultsSchema,
+    );
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     if (error instanceof ApiError && error.status === 400) {
       // A filter that does not belong to this version: drop it rather than fail.
       results = await apiFetch(user, `/forms/${id}/results${query({ version })}`, resultsSchema);
-      detail = await apiFetch(user, `/forms/${id}`, formDetailSchema);
     } else throw error;
   }
 
@@ -264,20 +269,17 @@ function Report({ results }: { results: Results }) {
         <p className="report-card-meta">
           Responses that reached each question, of {totals.started.toLocaleString('en-US')} started.
         </p>
-        <Funnel
-          steps={results.funnel.filter((step) => step.reached > 0 || totals.started === 0)}
-          started={totals.started}
-        />
+        <Funnel funnel={results.funnel} started={totals.started} />
       </section>
 
-      {results.fields.map((field, index) => (
+      {results.fields.map((field) => (
         <section
           key={field.fieldId}
           className="report-card"
           aria-labelledby={`card-${field.fieldId}`}
         >
           <p className="report-card-number mono" aria-hidden="true">
-            {index + 1}
+            {results.funnel.findIndex((step) => step.fieldId === field.fieldId) + 1}
           </p>
           <h2 id={`card-${field.fieldId}`} className="report-card-title">
             {field.title}
