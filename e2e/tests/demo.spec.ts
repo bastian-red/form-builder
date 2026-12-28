@@ -2,9 +2,9 @@
  * The README's demo, captured as frames by `scripts/demo-gif.sh` (DEMO=1 only;
  * playwright.config.ts ignores this file otherwise).
  *
- * The story in nine frames: the author's ledger, the builder's logic gutter, a
+ * The story in eight frames: the author's ledger, the builder's logic gutter, a
  * question's logic in the inspector, the respondent's welcome, a choice with its
- * keycap, the manager-only branch opening, the thank-you, the report's KPIs and
+ * keycap, the manager-only branch opening, the report's KPIs and
  * funnel, and the NPS card. Each frame is one viewport at a fixed size, so the
  * GIF does not jump.
  */
@@ -18,6 +18,17 @@ import { DEMO_FORM_SLUG, demoFormId, expect, signIn, test } from '../fixtures';
 const SHOTS = join(__dirname, '..', 'demo-shots');
 
 test.use({ viewport: { width: 1280, height: 800 }, colorScheme: 'light' });
+
+/**
+ * `mouse.wheel` returns before the page has scrolled, so a frame taken right after
+ * it can show a half-painted page. This scrolls at once and waits for the paint.
+ */
+async function scrollBy(page: Page, y: number) {
+  await page.evaluate(async (top) => {
+    window.scrollBy({ top, behavior: 'instant' });
+    for (let i = 0; i < 2; i += 1) await new Promise((done) => requestAnimationFrame(done));
+  }, y);
+}
 
 async function frame(page: Page, name: string) {
   mkdirSync(SHOTS, { recursive: true });
@@ -38,14 +49,14 @@ test('demo', async ({ page, browser }) => {
     .locator('.block-title')
     .getByText('How likely are you to recommend us to a colleague?')
     .scrollIntoViewIfNeeded();
-  await page.mouse.wheel(0, 380);
+  await scrollBy(page, 380);
   await frame(page, '02-builder-gutter');
 
   await page
     .locator('.block-title')
     .getByText('How many people are on your team?', { exact: true })
     .click();
-  await page.mouse.wheel(0, -400);
+  await scrollBy(page, -400);
   await page.locator('.builder-side').evaluate((side) => side.scrollTo(0, 260));
   await frame(page, '03-builder-logic');
 
@@ -69,6 +80,6 @@ test('demo', async ({ page, browser }) => {
   await page
     .getByRole('heading', { name: /How likely are you to recommend us/u })
     .scrollIntoViewIfNeeded();
-  await page.mouse.wheel(0, 200);
+  await scrollBy(page, 200);
   await frame(page, '08-results-nps');
 });
