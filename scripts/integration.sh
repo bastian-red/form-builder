@@ -18,6 +18,9 @@ cd "$(dirname "$0")/.."
 # Caller env > .env > .env.example (scripts/load-env.sh says why).
 # shellcheck source=scripts/load-env.sh
 . scripts/load-env.sh
+# The documented sign-in budgets, whatever this machine's .env says: the tests count them.
+export RATE_LIMIT_AUTH=10
+export RATE_LIMIT_ACCOUNT=20
 
 export DATABASE_URL="${DATABASE_URL:-postgresql://forms:forms@localhost:5441/forms?schema=public}"
 export REDIS_URL="${REDIS_URL:-redis://localhost:6387}"

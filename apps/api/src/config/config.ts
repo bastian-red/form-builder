@@ -58,6 +58,8 @@ export interface ApiConfig {
   appBaseUrl: string;
   rateLimitGlobal: number;
   rateLimitAuth: number;
+  /** Sign-ins to one account, from anywhere, per fifteen minutes. */
+  rateLimitAccount: number;
   rateLimitRespond: number;
   maxAnswersBytes: number;
   responsesPageSize: number;
@@ -82,6 +84,7 @@ const ENV_NAMES: Record<string, string> = {
   appBaseUrl: 'APP_BASE_URL',
   rateLimitGlobal: 'RATE_LIMIT_GLOBAL',
   rateLimitAuth: 'RATE_LIMIT_AUTH',
+  rateLimitAccount: 'RATE_LIMIT_ACCOUNT',
   rateLimitRespond: 'RATE_LIMIT_RESPOND',
   maxAnswersBytes: 'MAX_ANSWERS_BYTES',
   responsesPageSize: 'RESPONSES_PAGE_SIZE',
@@ -108,6 +111,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     appBaseUrl: httpUrl,
     rateLimitGlobal: positiveInt,
     rateLimitAuth: positiveInt,
+    rateLimitAccount: positiveInt.default(20),
     rateLimitRespond: positiveInt,
     maxAnswersBytes: positiveInt,
     responsesPageSize: positiveInt,
@@ -124,6 +128,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     appBaseUrl: env.APP_BASE_URL,
     rateLimitGlobal: env.RATE_LIMIT_GLOBAL,
     rateLimitAuth: env.RATE_LIMIT_AUTH,
+    rateLimitAccount: env.RATE_LIMIT_ACCOUNT,
     rateLimitRespond: env.RATE_LIMIT_RESPOND,
     maxAnswersBytes: env.MAX_ANSWERS_BYTES,
     responsesPageSize: env.RESPONSES_PAGE_SIZE,

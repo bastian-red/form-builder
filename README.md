@@ -13,8 +13,8 @@ Redis, with one pure logic engine shared by the builder, the respondent's browse
 
 ## The hard part: conditional logic that means the same thing everywhere
 
-A form with branching is a small program. "Show *Team size* only if *Role* is Manager", "after the
-NPS question, jump to *What should we improve* when the score is below 7". That program runs in
+A form with branching is a small program. "Show _Team size_ only if _Role_ is Manager", "after the
+NPS question, jump to _What should we improve_ when the score is below 7". That program runs in
 three places: the builder's live preview, the respondent's browser and the server. If any two of
 them disagree about what a rule means, the results contain answers that should not exist.
 
@@ -43,19 +43,19 @@ generated forms almost never left any. Now it asserts that the case it exists fo
 
 ## What it has to get right, and the test that holds each
 
-| Claim | Held by |
-|---|---|
-| The server accepts only what the client logic could produce | `navigator.property.test.ts` (2,000 generated respondents), `apps/api/test/respond.test.ts` |
-| A form cannot loop | `analyze.test.ts`; publishing a backward jump answers `422` naming the edge (`forms.test.ts`, E2E) |
-| Editing a form never rewrites an old response | responses pin `form_version_id`; a trigger refuses any `UPDATE` of a published version; per-version results and CSV (`versions.spec.ts`) |
-| A retried save is one row | 20 concurrent identical `PUT`s, one row (`respond.test.ts`) |
-| A submitted response is final | the save locks the row and refuses a submitted one with `409` (an identical retry answers as it did), plus a trigger that refuses any later `UPDATE` (`respond.test.ts`) |
-| Two tabs never overwrite each other's draft | `PUT /forms/:id/draft` carries the revision it was based on, `409` otherwise (`forms.test.ts`, E2E) |
-| Losing the connection loses nothing typed | the builder saves on return, and a respondent can send again (`offline.spec.ts`) |
-| Results stay fast | 100,000 completed responses: unfiltered p95 **61–90 ms** (budget 150), filtered p95 **342–575 ms** (budget 1,500) (`scale.test.ts`, [conditions](#how-the-speed-was-measured)) |
-| The results counters never drift from the rows | after concurrent traffic, a full recount equals the incremental counters (`respond.test.ts`, property test in `counters.test.ts`) |
-| Rate limits apply where they are meant to | the 5/min sign-in budget refuses the sixth attempt and does **not** limit the form list (`auth.test.ts`) |
-| `pnpm dev` works from a fresh clone | `scripts/dev-smoke.sh`, with every `.env` name stripped from its environment |
+| Claim                                                       | Held by                                                                                                                                                                        |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The server accepts only what the client logic could produce | `navigator.property.test.ts` (2,000 generated respondents), `apps/api/test/respond.test.ts`                                                                                    |
+| A form cannot loop                                          | `analyze.test.ts`; publishing a backward jump answers `422` naming the edge (`forms.test.ts`, E2E)                                                                             |
+| Editing a form never rewrites an old response               | responses pin `form_version_id`; a trigger refuses any `UPDATE` of a published version; per-version results and CSV (`versions.spec.ts`)                                       |
+| A retried save is one row                                   | 20 concurrent identical `PUT`s, one row (`respond.test.ts`)                                                                                                                    |
+| A submitted response is final                               | the save locks the row and refuses a submitted one with `409` (an identical retry answers as it did), plus a trigger that refuses any later `UPDATE` (`respond.test.ts`)       |
+| Two tabs never overwrite each other's draft                 | `PUT /forms/:id/draft` carries the revision it was based on, `409` otherwise (`forms.test.ts`, E2E)                                                                            |
+| Losing the connection loses nothing typed                   | the builder saves on return, and a respondent can send again (`offline.spec.ts`)                                                                                               |
+| Results stay fast                                           | 100,000 completed responses: unfiltered p95 **61–90 ms** (budget 150), filtered p95 **342–575 ms** (budget 1,500) (`scale.test.ts`, [conditions](#how-the-speed-was-measured)) |
+| The results counters never drift from the rows              | after concurrent traffic, a full recount equals the incremental counters (`respond.test.ts`, property test in `counters.test.ts`)                                              |
+| Rate limits apply where they are meant to                   | the sign-in budget (10 a minute per visitor, 20 per account in 15 minutes) refuses the next attempt and does **not** limit the form list (`auth.test.ts`)                      |
+| `pnpm dev` works from a fresh clone                         | `scripts/dev-smoke.sh`, with every `.env` name stripped from its environment                                                                                                   |
 
 ## Results without scanning every response
 
@@ -73,7 +73,7 @@ version's response count and last update time, so it never needs invalidating.
 
 Two Postgres behaviours this ran into, each now behind a test:
 
-- **A CHECK is evaluated on the row an upsert *proposes*, before `ON CONFLICT` sees the existing
+- **A CHECK is evaluated on the row an upsert _proposes_, before `ON CONFLICT` sees the existing
   one.** Completing a response proposes `(started 0, completed 1)` and fails
   `completed <= started` against a row that has started 320. Counter decrements (a respondent goes
   Back and a question leaves their path) are `UPDATE`s for the same reason.
@@ -146,16 +146,16 @@ no `.env` on its own, so running `turbo run dev` directly would start an API wit
 
 ## Testing
 
-| Lane | Command | What it needs |
-|---|---|---|
-| Gate (pre-commit) | `pnpm test` | nothing; seconds |
-| Environment contract | `pnpm env:contract` | nothing |
-| Integration | `./scripts/integration.sh` | Postgres, Redis; includes the 100k-row scale test |
-| Database drift | `pnpm db:drift` | a migrated database |
-| Seed determinism | `pnpm db:seed:check` | a database |
-| Dev smoke | `./scripts/dev-smoke.sh` | datastores up; runs the documented `pnpm dev` |
-| E2E + accessibility | `./scripts/e2e.sh` | datastores up; Chromium and Firefox |
-| Demo GIF | `./scripts/demo-gif.sh` | ffmpeg, ImageMagick |
+| Lane                 | Command                    | What it needs                                     |
+| -------------------- | -------------------------- | ------------------------------------------------- |
+| Gate (pre-commit)    | `pnpm test`                | nothing; seconds                                  |
+| Environment contract | `pnpm env:contract`        | nothing                                           |
+| Integration          | `./scripts/integration.sh` | Postgres, Redis; includes the 100k-row scale test |
+| Database drift       | `pnpm db:drift`            | a migrated database                               |
+| Seed determinism     | `pnpm db:seed:check`       | a database                                        |
+| Dev smoke            | `./scripts/dev-smoke.sh`   | datastores up; runs the documented `pnpm dev`     |
+| E2E + accessibility  | `./scripts/e2e.sh`         | datastores up; Chromium and Firefox               |
+| Demo GIF             | `./scripts/demo-gif.sh`    | ffmpeg, ImageMagick                               |
 
 The pre-commit hook runs gitleaks, the environment contract, the invisible-character scan and the
 gate lane. CI runs every lane on every push and builds both Docker images.

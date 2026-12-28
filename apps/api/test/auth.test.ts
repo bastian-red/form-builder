@@ -120,25 +120,43 @@ describe('sign up and sign in', () => {
 
 describe('the auth budget', () => {
   it('limits sign-in per address, and does NOT limit the rest of the API', async () => {
-    // RATE_LIMIT_AUTH is 5 in .env.example. Six attempts from one address: the
-    // sixth is refused.
+    // RATE_LIMIT_AUTH is 10 in .env.example. Eleven attempts from one address: the
+    // eleventh is refused.
     const address = randomAddress();
     const statuses: number[] = [];
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 11; i += 1) {
       const reply = await call(harness, 'POST', '/auth/sign-in', {
         user: null,
         address,
-        body: { email: 'nobody@forms.test', password: 'wrong-password-123' },
+        body: { email: `nobody-${address}@forms.test`, password: 'wrong-password-123' },
       });
       statuses.push(reply.status);
     }
-    expect(statuses.slice(0, 5).every((status) => status === 400)).toBe(true);
-    expect(statuses[5]).toBe(429);
+    expect(statuses.slice(0, 10).every((status) => status === 400)).toBe(true);
+    expect(statuses[10]).toBe(429);
 
-    // The regression this pins: with an unscoped named throttler, the 5/min
-    // auth budget applied to every route. Ten list calls in a row must pass.
-    for (let i = 0; i < 10; i += 1) {
+    // The regression this pins: with an unscoped named throttler, the
+    // auth budget applied to every route. Twelve list calls in a row must pass.
+    for (let i = 0; i < 12; i += 1) {
       expect((await call(harness, 'GET', '/forms', { user: ADA, address })).status).toBe(200);
     }
+  });
+});
+
+describe('the budget of one account', () => {
+  it('runs out whatever address the guesses come from, and leaves the next account alone', async () => {
+    const guess = async (email: string) =>
+      (
+        await call(harness, 'POST', '/auth/sign-in', {
+          user: null,
+          body: { email, password: 'not-the-password' },
+        })
+      ).status;
+    const target = `target-${randomAddress()}@example.com`;
+    const statuses: number[] = [];
+    for (let n = 0; n < 21; n += 1) statuses.push(await guess(target));
+    expect(statuses).toEqual([...Array<number>(20).fill(400), 429]);
+    expect(await guess(target.toUpperCase())).toBe(429);
+    expect(await guess(`other-${randomAddress()}@example.com`)).toBe(400);
   });
 });
