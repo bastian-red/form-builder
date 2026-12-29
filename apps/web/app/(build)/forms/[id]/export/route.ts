@@ -24,14 +24,16 @@ export async function GET(
   const upstream = await apiStream(
     session.user,
     `/forms/${id}/export.csv${query({ version: version && /^\d{1,6}$/u.test(version) ? version : undefined })}`,
-  );
-  if (!upstream.ok || upstream.body === null) {
-    return new Response(
-      upstream.status === 404 ? 'No such form or version.' : 'The export could not be produced.',
-      {
-        status: upstream.status === 404 ? 404 : 502,
-      },
-    );
+    request.signal,
+  ).catch((error: unknown) => {
+    if (!request.signal.aborted) console.error('[web] the export could not reach the API:', error);
+    return null;
+  });
+  if (upstream?.status === 404) return new Response('No such form or version.', { status: 404 });
+  if (!upstream?.ok || upstream.body === null) {
+    return new Response('The export could not be produced. Go back and try again in a moment.', {
+      status: 502,
+    });
   }
   return new Response(upstream.body, {
     status: 200,

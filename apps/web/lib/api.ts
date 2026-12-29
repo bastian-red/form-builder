@@ -138,10 +138,16 @@ export function apiFetch<T>(
 
 /**
  * A raw streamed response from the API, for the CSV export: the body is passed
- * through to the browser untouched rather than parsed. Signed-in only.
+ * through to the browser untouched rather than parsed. Signed-in only. `signal` is the
+ * browser's request: when it leaves, the API stops reading the database.
  */
-export async function apiStream(user: SessionUser, path: string): Promise<Response> {
+export async function apiStream(
+  user: SessionUser,
+  path: string,
+  signal: AbortSignal,
+): Promise<Response> {
   return fetch(`${apiBaseUrl}${path}`, {
+    signal,
     headers: { authorization: `Bearer ${mintServiceToken(user, authSecret())}` },
     cache: 'no-store',
   });

@@ -17,6 +17,7 @@ import { CurrentUser } from '../common/session.guard';
 import { ZodPipe } from '../common/zod.pipe';
 import { formIdPipe } from '../forms/forms.controller';
 import { ResultsService } from './results.service';
+import { sendCsv } from './send-csv';
 
 const exportQuerySchema = responsesQuerySchema.pick({ version: true });
 
@@ -61,14 +62,6 @@ export class ResultsController {
     response.setHeader('content-type', 'text/csv; charset=utf-8');
     response.setHeader('content-disposition', `attachment; filename="${filename}"`);
     response.setHeader('cache-control', 'no-store');
-    try {
-      for await (const chunk of chunks) {
-        if (!response.write(chunk)) await new Promise((resolve) => response.once('drain', resolve));
-      }
-      response.end();
-    } catch (error) {
-      console.error('[api] export failed mid-stream', error);
-      response.destroy(error instanceof Error ? error : new Error(String(error)));
-    }
+    await sendCsv(response, chunks);
   }
 }

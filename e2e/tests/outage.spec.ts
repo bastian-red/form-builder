@@ -45,3 +45,12 @@ test('the list of forms says the service is down and offers another try', async 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This page could not be loaded');
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
 });
+
+test('the CSV export says it could not be produced', async ({ page }) => {
+  await signIn(page);
+  const reply = await page.request.get(`${BASE}/forms/cm0000000000000000000000/export`);
+  expect(reply.status()).toBe(502);
+  expect(await reply.text()).toBe(
+    'The export could not be produced. Go back and try again in a moment.',
+  );
+});
