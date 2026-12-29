@@ -17,15 +17,15 @@ afterEach(() => {
 /** Serve `chunks` to one client; `finished` settles when `sendCsv` returns. */
 async function serve(chunks: AsyncGenerator<string>) {
   const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  const done = Promise.withResolvers<void>();
+  let finished: Promise<void> | undefined;
   const server = createServer((_request, response) => {
-    sendCsv(response, chunks).then(done.resolve, done.reject);
+    finished = sendCsv(response, chunks);
   }).listen(0, '127.0.0.1');
   closers.push(() => server.close());
   await once(server, 'listening');
   const request = get({ host: '127.0.0.1', port: (server.address() as AddressInfo).port });
   const [reply] = (await once(request, 'response')) as [IncomingMessage];
-  return { reply, finished: done.promise, errors };
+  return { reply, finished, errors };
 }
 
 it('stops reading the database when the client leaves mid-download', async () => {
